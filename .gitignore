@@ -1,0 +1,7 @@
+# Local development
+.nsh/
+dist/
+build/
+*.nshc
+*.log
+.env*
