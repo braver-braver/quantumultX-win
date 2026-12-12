@@ -5,3 +5,8 @@ build/
 *.nshc
 *.log
 .env*
+*.exe
+*.zip
+/profiles/
+/runtime/
+/config.json

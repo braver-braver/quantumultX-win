@@ -1,0 +1,34 @@
+{
+  "log": {
+    "level": "warn"
+  },
+  "outbounds": [
+    {
+      "type": "selector",
+      "tag": "串流 / 影音",
+      "outbounds": [
+        "日本 03",
+        "香港 02",
+        "DIRECT"
+      ]
+    },
+    {
+      "type": "direct",
+      "tag": "日本 03"
+    },
+    {
+      "type": "direct",
+      "tag": "香港 02"
+    },
+    {
+      "type": "direct",
+      "tag": "DIRECT"
+    }
+  ],
+  "experimental": {
+    "clash_api": {
+      "external_controller": "127.0.0.1:19097",
+      "secret": "demo"
+    }
+  }
+}

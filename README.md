@@ -1,6 +1,6 @@
 # quantumultX-win · SingDesk
 
-SingDesk 是以 NSH TSX 開發的 Windows sing-box 控制台，與 Quantumult X 官方無關。第一版連接已啟用 Clash API 的本機核心，啟動後預設離線。開發範圍見 [PLAN.md](PLAN.md)。
+SingDesk 是以 NSH TSX 開發的 Windows sing-box 控制台，與 Quantumult X 官方無關。可連接既有的本機 Clash API，也可用 Go 啟動器一起啟動核心與視窗。介面預設離線。開發範圍見 [PLAN.md](PLAN.md)。
 
 ## 本機預覽
 
@@ -39,10 +39,38 @@ node smoke.mjs
 node ui-smoke.mjs
 ~~~
 
-原生測試以 1080 × 720 視窗驗證中文策略切換。尚未驗證真實 sing-box、極窄視窗或高 DPI。此版本不附代理核心，也不會安裝服務。
+原生測試以 1080 × 720 視窗驗證中文策略切換。另以 sing-box 1.14.9 實測切換及回讀。極窄視窗和高 DPI 尚未驗證。此版本不附代理核心，也不會安裝服務。
 
 重新打包時請使用絕對輸出路徑。
 
 ~~~powershell
 nsh package --target windows -o "$PWD\dist"
 ~~~
+
+## 讓核心跟著視窗啟停
+
+需要 Go 1.25 以上及支援 Clash API 的 sing-box.exe。先依上方指令打包 Windows 介面，並將 sing-box.exe 放在 PATH。以下範例只開啟本機控制埠，不包含代理入站或 TUN。
+
+~~~powershell
+$env:SING_BOX = (Get-Command sing-box.exe).Source
+go build -o .\dist\singdesk-core.exe ./cmd/singdesk-core
+.\dist\singdesk-core.exe -core $env:SING_BOX -config .\testdata\loopback.json -ui .\dist\SingDesk\SingDesk.exe
+~~~
+
+輸入控制埠 19097 和密鑰 demo 連線。範例的日本與香港節點都是 direct 別名，僅用於測試。關閉視窗會停止本次啟動的核心。核心意外退出也會結束這次開啟的視窗。其他已執行的核心不受管理。
+
+啟動器先讀取設定快照，再以同一份內容執行 sing-box check 和 run。相對路徑以設定檔所在目錄為準。加上 -check 只驗證設定。省略 -ui 時，按 Ctrl+C 或關閉標準輸入即可停止。診斷訊息與核心日誌輸出至標準錯誤。
+
+只使用可信任的設定檔。啟動器會執行設定中指定的網路行為。現階段透過取消程序停止核心，未處理管理程式被強制終止的情形，也未實作系統代理回復。請勿用這個啟動器接管系統代理或 TUN。
+
+### 真實核心驗證
+
+先關閉 demo 和範例視窗，確保本機 19097 埠可用。沿用上面的 SING_BOX 環境變數和已編譯的啟動器。
+
+~~~powershell
+go test -count=1 ./...
+go vet ./...
+node core-smoke.mjs .\dist\singdesk-core.exe $env:SING_BOX
+~~~
+
+未指定 SING_BOX 時，Go 測試會跳過依賴真實核心的案例。端對端測試會從 Windows 視窗切換節點，以獨立 API 請求確認結果，最後檢查控制埠是否已釋放。
