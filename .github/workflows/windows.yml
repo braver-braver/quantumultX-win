@@ -1,0 +1,34 @@
+name: Windows core
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare sing-box fixture
+        shell: pwsh
+        run: |
+          $version = '1.14.9'
+          $asset = "sing-box-$version-windows-amd64"
+          $zip = Join-Path $env:RUNNER_TEMP "$asset.zip"
+          Invoke-WebRequest "https://github.com/SagerNet/sing-box/releases/download/v$version/$asset.zip" -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1') { throw 'Unexpected sing-box archive' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          "SING_BOX=$env:RUNNER_TEMP\$asset\sing-box.exe" >> $env:GITHUB_ENV
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test -count=1 -timeout=90s -v ./...
+      - run: go build -o singdesk-core.exe ./cmd/singdesk-core
+      - run: node --test client.test.ts
+      - run: node smoke.mjs
