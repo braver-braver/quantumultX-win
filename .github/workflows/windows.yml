@@ -32,3 +32,26 @@ jobs:
       - run: go build -o singdesk-core.exe ./cmd/singdesk-core
       - run: node --test client.test.ts
       - run: node smoke.mjs
+      - run: node pipe-smoke.mjs .\singdesk-core.exe $env:SING_BOX
+      - name: Build NSH Windows application
+        shell: pwsh
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'nsh.zip'
+          Invoke-WebRequest 'https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-windows-x86_64.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '2fded0e8d9634a81e4d9cabba297a7e1a17786664f318eb19851c873e856a8c4') { throw 'Unexpected NSH archive' }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          $nsh = Join-Path $env:RUNNER_TEMP 'nsh\bin\nsh.exe'
+          & $nsh package --target windows -o "$PWD\dist"
+          if ($LASTEXITCODE -ne 0) { throw 'NSH packaging failed' }
+          Copy-Item "$env:RUNNER_TEMP\nsh\LICENSE-APACHE" dist\SingDesk\LICENSE-NSH.txt
+          Copy-Item singdesk-core.exe,README.md dist\SingDesk
+          Copy-Item testdata dist\SingDesk -Recurse
+          node core-smoke.mjs .\dist\SingDesk\singdesk-core.exe $env:SING_BOX $nsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SingDesk-Windows-x64
+          path: dist/SingDesk/
+          if-no-files-found: error
+          retention-days: 7

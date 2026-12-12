@@ -84,3 +84,31 @@ node core-smoke.mjs .\dist\singdesk-core.exe $env:SING_BOX
 ~~~
 
 未指定 SING_BOX 時，Go 測試會跳過依賴真實核心的案例。端對端測試會從 Windows 視窗切換節點，以獨立 API 請求確認結果，最後檢查控制埠是否已釋放。
+
+## Windows 背景控制
+
+先完成前面的 Go 建置並設定 SING_BOX。使用一般權限，在第一個 PowerShell 視窗啟動控制程序。
+
+~~~powershell
+.\dist\singdesk-core.exe serve -core $env:SING_BOX -config .\testdata\loopback.json
+~~~
+
+控制程序先驗證設定並等待指令。第二個視窗使用同一個 Windows 帳號執行以下命令。
+
+~~~powershell
+.\dist\singdesk-core.exe ctl status
+.\dist\singdesk-core.exe ctl start
+~~~
+
+啟動 SingDesk.exe 後連線至 19097，密鑰為 demo。關閉獨立啟動的 GUI 不影響背景程序。用下列指令停止核心，再到第一個視窗按 Ctrl+C 結束控制程序。
+
+~~~powershell
+.\dist\singdesk-core.exe ctl stop
+~~~
+
+- 每個使用者以 SID 區分本機 Named Pipe。只接受 status、start、stop，不接受新的執行檔路徑、設定或命令列。
+- 回應是單行 JSON。running 表示子程序已建立，Clash API 可能仍在初始化。failed 表示偵測到非預期退出或無法啟動。重複 start 不會另開核心。
+- 每次啟動使用控制程序啟動時驗證的設定快照。變更設定後需重新啟動控制程序。
+- service 子命令提供 Windows SCM 進入點，服務名稱為 SingDeskCore。它需要絕對路徑和明確的控制者 SID。尚無服務安裝器，請使用 serve 模式。請勿將使用者可修改的核心、設定或資源目錄交給高權限服務。
+
+CI 使用獨立 Windows 執行環境驗證控制指令。測試套件會啟停範例核心，請勿在已有控制程序或 19097 埠正被使用時執行。
