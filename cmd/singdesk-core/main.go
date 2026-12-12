@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -23,6 +24,9 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		return platformCommand(os.Args[1:])
+	}
 	binary := flag.String("core", "", "path to sing-box.exe")
 	file := flag.String("config", "", "path to a trusted sing-box JSON profile")
 	fallback := flag.String("fallback", "", "trusted backup profile for validation failures only")
