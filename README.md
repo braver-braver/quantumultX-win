@@ -61,7 +61,17 @@ go build -o .\dist\singdesk-core.exe ./cmd/singdesk-core
 
 啟動器先讀取設定快照，再以同一份內容執行 sing-box check 和 run。相對路徑以設定檔所在目錄為準。加上 -check 只驗證設定。省略 -ui 時，按 Ctrl+C 或關閉標準輸入即可停止。診斷訊息與核心日誌輸出至標準錯誤。
 
-只使用可信任的設定檔。啟動器會執行設定中指定的網路行為。現階段透過取消程序停止核心，未處理管理程式被強制終止的情形，也未實作系統代理回復。請勿用這個啟動器接管系統代理或 TUN。
+只使用可信任的設定檔。啟動器會執行設定中指定的網路行為。Windows 啟動器在建立子程序前先加入獨立 Job Object。即使啟動器遭強制終止，Windows 也會結束該工作階段的核心和視窗。若無法加入 Job Object，啟動器會在啟動核心前報錯。停止程序不會自動還原系統代理。請勿用這個啟動器接管系統代理或 TUN。
+
+### 指定備用設定
+
+只有明確指定 -fallback，且 sing-box check 以非零狀態結束時，才會再檢查一次備用設定。下方範例故意使用含未知 outbound 的主設定，預期會先看到核心的錯誤訊息，再啟動本機測試設定。
+
+~~~powershell
+.\dist\singdesk-core.exe -core $env:SING_BOX -config .\testdata\invalid.json -fallback .\testdata\loopback.json -ui .\dist\SingDesk\SingDesk.exe
+~~~
+
+兩份檔案都不會被覆寫。相對路徑以實際選用的檔案目錄為準。主檔讀取失敗、檢查逾時、啟動後發生錯誤或備用設定無效時，啟動器直接報錯。-check 與 -fallback 不能同時使用。
 
 ### 真實核心驗證
 

@@ -74,3 +74,51 @@ func TestSession(t *testing.T) {
 		})
 	}
 }
+
+func TestProfileSelection(t *testing.T) {
+	binary := os.Getenv("SING_BOX")
+	if binary == "" {
+		t.Skip("set SING_BOX")
+	}
+	root := t.TempDir()
+	write := func(dir, name, data string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	primary := write(root, "primary.json", "{}")
+	invalid := write(root, "broken.json", "{")
+	backup := write(t.TempDir(), "backup.json", `{"log":{"level":"warn"}}`)
+	missing := filepath.Join(root, "missing.json")
+	for _, tc := range []struct{ name, file, backup, want string }{
+		{"valid primary ignores missing backup", primary, missing, primary},
+		{"use backup directory", invalid, backup, backup},
+		{"both invalid", invalid, invalid, ""},
+		{"missing primary", missing, backup, ""},
+		{"no fallback", invalid, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := manager{binary: binary, log: io.Discard}
+			data, err := m.profile(t.Context(), tc.file, tc.backup)
+			if tc.want == "" {
+				if err == nil {
+					t.Fatal("unexpected success")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := os.ReadFile(tc.want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.dir != filepath.Dir(tc.want) || string(data) != string(want) {
+				t.Fatal("incorrect profile or working directory")
+			}
+		})
+	}
+}

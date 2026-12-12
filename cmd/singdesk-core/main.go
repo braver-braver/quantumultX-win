@@ -25,28 +25,25 @@ func main() {
 func run() error {
 	binary := flag.String("core", "", "path to sing-box.exe")
 	file := flag.String("config", "", "path to a trusted sing-box JSON profile")
+	fallback := flag.String("fallback", "", "trusted backup profile for validation failures only")
 	check := flag.Bool("check", false, "validate without starting the core")
 	ui := flag.String("ui", "", "optional path to SingDesk.exe for a shared session")
 	flag.Parse()
-	if *binary == "" || *file == "" || flag.NArg() != 0 {
-		return errors.New("usage: singdesk-core -core <exe> -config <json> [-check] [-ui <exe>]")
+	if *binary == "" || *file == "" || flag.NArg() != 0 || (*check && *fallback != "") {
+		return errors.New("usage: singdesk-core -core <exe> -config <json> [-check | -fallback <json>] [-ui <exe>]")
 	}
 	path, err := filepath.Abs(*binary)
 	if err != nil {
 		return fmt.Errorf("resolve core: %w", err)
 	}
-	config, err := filepath.Abs(*file)
-	if err != nil {
-		return fmt.Errorf("resolve profile: %w", err)
-	}
-	data, err := os.ReadFile(config)
-	if err != nil {
-		return fmt.Errorf("read profile: %w", err)
+	if err := protectSession(); err != nil {
+		return fmt.Errorf("protect core session: %w", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	m := manager{binary: path, dir: filepath.Dir(config), log: os.Stderr}
-	if err := m.validate(ctx, data); err != nil {
+	m := manager{binary: path, log: os.Stderr}
+	data, err := m.profile(ctx, *file, *fallback)
+	if err != nil {
 		return err
 	}
 	if *check {
@@ -73,6 +70,27 @@ func run() error {
 type manager struct {
 	binary, dir string
 	log         io.Writer
+}
+
+func (m *manager) profile(ctx context.Context, file, fallback string) ([]byte, error) {
+	path, err := filepath.Abs(file)
+	if err != nil {
+		return nil, fmt.Errorf("resolve profile: %w", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read profile: %w", err)
+	}
+	m.dir = filepath.Dir(path)
+	if err := m.validate(ctx, data); err != nil {
+		var rejected *exec.ExitError
+		if fallback == "" || !errors.As(err, &rejected) || ctx.Err() != nil {
+			return nil, err
+		}
+		slog.Warn("profile rejected; checking explicit fallback")
+		return m.profile(ctx, fallback, "")
+	}
+	return data, nil
 }
 
 // Feed the same snapshot to both commands. Editing the source file during
