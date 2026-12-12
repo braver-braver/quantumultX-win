@@ -105,10 +105,10 @@ func listen(owner string) (net.Listener, error) {
 	if err != nil || sid.String() != owner {
 		return nil, errors.New("invalid owner SID")
 	}
-	// Data read/write and synchronize, excluding FILE_CREATE_PIPE_INSTANCE.
+	// Data read/write, read attributes for CreateFile, and synchronize, excluding FILE_CREATE_PIPE_INSTANCE.
 	acl := "D:P(A;;GA;;;" + self + ")"
 	if self != owner {
-		acl += "(A;;0x100003;;;" + owner + ")"
+		acl += "(A;;0x100083;;;" + owner + ")"
 	}
 	return winio.ListenPipe(pipePrefix+owner, &winio.PipeConfig{SecurityDescriptor: acl})
 }
@@ -151,7 +151,7 @@ func query(ctx context.Context, owner, op string) (reply, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	conn, err := winio.DialPipeAccess(ctx, pipePrefix+owner, windows.FILE_READ_DATA|windows.FILE_WRITE_DATA|windows.SYNCHRONIZE)
+	conn, err := winio.DialPipeAccess(ctx, pipePrefix+owner, windows.FILE_READ_DATA|windows.FILE_WRITE_DATA|windows.FILE_READ_ATTRIBUTES|windows.SYNCHRONIZE)
 	if err != nil {
 		return reply{}, fmt.Errorf("connect to SingDesk: %w", err)
 	}

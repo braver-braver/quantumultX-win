@@ -7,13 +7,13 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: '1.25.x'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - name: Prepare sing-box fixture
@@ -49,10 +49,10 @@ jobs:
           & $nsh package --target windows -o "$PWD\dist"
           if ($LASTEXITCODE -ne 0) { throw 'NSH packaging failed' }
           Copy-Item "$env:RUNNER_TEMP\nsh\LICENSE-APACHE" dist\SingDesk\LICENSE-NSH.txt
-          Copy-Item singdesk-core.exe,README.md dist\SingDesk
+          Copy-Item singdesk-core.exe,README.md,QUICKSTART.md dist\SingDesk
           Copy-Item testdata dist\SingDesk -Recurse
           node core-smoke.mjs .\dist\SingDesk\singdesk-core.exe $env:SING_BOX $nsh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: SingDesk-Windows-x64
           path: dist/SingDesk/
