@@ -33,6 +33,9 @@ jobs:
       - run: node --test client.test.ts
       - run: node smoke.mjs
       - run: node pipe-smoke.mjs .\singdesk-core.exe $env:SING_BOX
+      - name: Exercise Windows Service Control Manager
+        shell: pwsh
+        run: .\ci\service-test.ps1
       - name: Build NSH Windows application
         shell: pwsh
         env:
